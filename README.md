@@ -42,6 +42,21 @@ const account = await rocky.getPrimaryAccount();
 await rocky.wallet.transfer("Rocky::party", "1", "CC", {
   memo: "hello",
 });
+
+// For explicit transaction flows, the provider may expose backend relay steps.
+// Signing still happens inside the Rocky Wallet extension.
+const unsigned = await rocky.wallet.buildTransfer({
+  fromParty: account?.partyId,
+  toAddress: "Rocky::party",
+  assetSymbol: "CC",
+  amount: "1",
+});
+
+await rocky.wallet.sendTransfer({
+  to: "Rocky::party",
+  token: "CC",
+  amount: "1",
+});
 ```
 
 Console-compatible flat API:
@@ -95,6 +110,8 @@ The SDK exposes a `rockyWallet` object with Console-style method names:
 - `getCoinsList(data)`
 - `signMessage(data)`
 - `submitCommands(data)`
+- `buildTransfer(data)`
+- `sendTransfer(data)`
 - `transfer(to, amount, instrument, options)`
 - `getOffers(data)`
 - `getNodeOffers(data)`
@@ -116,6 +133,8 @@ The SDK also exposes a Loop-inspired `rocky` client and `createRockyWalletClient
 - `rocky.wallet.transfer(to, amount, instrument, options)`
 - `rocky.wallet.signMessage(data)`
 - `rocky.wallet.submitCommands(data)`
+- `rocky.wallet.buildTransfer(data)`
+- `rocky.wallet.sendTransfer(data)`
 - `rocky.wallet.getCoinsBalance(data)`
 
 ## Extension Contract
@@ -133,6 +152,8 @@ window.rockyWallet = {
   getCoinsBalance,
   signMessage,
   submitCommands,
+  buildTransfer,
+  sendTransfer,
   transfer,
   getNodeOffers,
   submitInstructionChoice,
@@ -141,6 +162,11 @@ window.rockyWallet = {
 
 If the SDK loads before the extension provider is injected, it waits for the
 `rockyWallet#initialized` browser event before failing availability checks.
+
+The SDK rejects request objects containing wallet secret fields such as
+`mnemonic`, `seed`, `private_key`, `privateKey`, `wallet_password`, `walletPassword`,
+`decrypted_vault`, `decryptedVault`, `recovery_phrase`, or `recoveryPhrase`.
+These values must stay inside the Rocky Wallet extension vault.
 
 ## Utilities
 

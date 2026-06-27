@@ -94,6 +94,26 @@ export type SignSendRequest = {
   [key: string]: unknown;
 };
 
+export type BuildTransferRequest = {
+  fromParty?: string;
+  toAddress?: string;
+  to?: string;
+  assetSymbol?: string;
+  token?: string;
+  amount: string;
+  memo?: string;
+  [key: string]: unknown;
+};
+
+export type BuildTransferResponse = {
+  unsigned_payload: string;
+  payload_hash: string;
+  resolved_to_party?: string;
+  asset_symbol?: string;
+  amount?: string;
+  [key: string]: unknown;
+};
+
 export type SignSendResponse = {
   status: true | false;
   signature?: string;
@@ -121,6 +141,8 @@ export interface RockyWalletProvider {
   getCoinsBalance: (request?: GetBalanceRequest) => Promise<GetCoinsResponse>;
   signMessage: (request: SignMessageRequest) => Promise<SignedMessageResponse>;
   submitCommands: (request: SignSendRequest | Record<string, unknown>) => Promise<SignSendResponse>;
+  buildTransfer?: (request: BuildTransferRequest | Record<string, unknown>) => Promise<BuildTransferResponse>;
+  sendTransfer?: (request: SignSendRequest | BuildTransferRequest | Record<string, unknown>) => Promise<SignSendResponse>;
   transfer?: (to: string, amount: string | number, instrument: unknown, options?: Record<string, unknown>) => Promise<SignSendResponse>;
   getNodeOffers: (request?: OffersRequest) => Promise<OffersResponse>;
   submitInstructionChoice: (request?: SignInstructionChoiceRequest) => Promise<SignInstructionChoiceResponse>;
@@ -164,6 +186,8 @@ export interface RockyWalletSdk {
   getCoinsList(request?: GetBalanceRequest): Promise<{ items: Array<Record<string, unknown>> }>;
   signMessage(request: SignMessageRequest): Promise<SignedMessageResponse>;
   submitCommands(request: SignSendRequest | Record<string, unknown>): Promise<SignSendResponse>;
+  buildTransfer(request: BuildTransferRequest | Record<string, unknown>): Promise<BuildTransferResponse>;
+  sendTransfer(request: SignSendRequest | BuildTransferRequest | Record<string, unknown>): Promise<SignSendResponse>;
   transfer(to: string, amount: string | number, instrument: unknown, options?: Record<string, unknown>): Promise<SignSendResponse>;
   getOffers(request?: OffersRequest): Promise<OffersResponse>;
   getNodeOffers(request?: OffersRequest): Promise<OffersResponse>;
@@ -190,6 +214,8 @@ export interface RockyWalletClientWallet {
   transfer(to: string, amount: string | number, instrument: unknown, options?: Record<string, unknown>): Promise<SignSendResponse>;
   signMessage(request: SignMessageRequest | string): Promise<SignedMessageResponse>;
   submitCommands(request: SignSendRequest | Record<string, unknown>): Promise<SignSendResponse>;
+  buildTransfer(request: BuildTransferRequest | Record<string, unknown>): Promise<BuildTransferResponse>;
+  sendTransfer(request: SignSendRequest | BuildTransferRequest | Record<string, unknown>): Promise<SignSendResponse>;
   getCoinsBalance(request?: GetBalanceRequest): Promise<GetCoinsResponse>;
 }
 
@@ -208,6 +234,8 @@ export interface RockyWalletClient {
   getCoinsBalance(request?: GetBalanceRequest): Promise<GetCoinsResponse>;
   signMessage(request: SignMessageRequest): Promise<SignedMessageResponse>;
   submitCommands(request: SignSendRequest | Record<string, unknown>): Promise<SignSendResponse>;
+  buildTransfer(request: BuildTransferRequest | Record<string, unknown>): Promise<BuildTransferResponse>;
+  sendTransfer(request: SignSendRequest | BuildTransferRequest | Record<string, unknown>): Promise<SignSendResponse>;
   transfer(to: string, amount: string | number, instrument: unknown, options?: Record<string, unknown>): Promise<SignSendResponse>;
   getOffers(request?: OffersRequest): Promise<OffersResponse>;
   getNodeOffers(request?: OffersRequest): Promise<OffersResponse>;

@@ -17,6 +17,7 @@ export function createRockyWalletSdk(options = {}) {
   const injectedWindow = options.window;
 
   async function getProvider(callOptions = {}) {
+    assertNoWalletSecrets(callOptions, "provider options");
     if (injectedProvider) return injectedProvider;
     return resolveInjectedProvider(injectedWindow || globalThis.window, callOptions);
   }
@@ -45,7 +46,9 @@ export function createRockyWalletSdk(options = {}) {
           minimalCapableVersion: MINIMAL_CAPABLE_VERSION,
           isExtensionCapableByVersion: compareVersions(currentVersion, MINIMAL_CAPABLE_VERSION),
         };
-      } catch {
+      } catch (error) {
+        const normalized = toRockyWalletError(error);
+        if (normalized.code === -32602) throw normalized;
         return {
           status: "notInstalled",
           minimalCapableVersion: MINIMAL_CAPABLE_VERSION,
@@ -80,9 +83,11 @@ export function createRockyWalletSdk(options = {}) {
         const account = await getPrimaryAccount(callOptions);
         return { isConnected: Boolean(account), account };
       } catch (error) {
+        const normalized = toRockyWalletError(error);
+        if (normalized.code === -32602) throw normalized;
         return {
           isConnected: false,
-          reason: toRockyWalletError(error).message,
+          reason: normalized.message,
         };
       }
     },
@@ -156,18 +161,35 @@ export function createRockyWalletSdk(options = {}) {
       return callProviderMethod(provider, "submitCommands", request);
     },
 
+    async buildTransfer(request = {}) {
+      const provider = await getProvider(request);
+      return callProviderMethod(provider, "buildTransfer", request);
+    },
+
+    async sendTransfer(request = {}) {
+      const provider = await getProvider(request);
+      if (typeof provider.sendTransfer === "function") {
+        return callProviderMethod(provider, "sendTransfer", request);
+      }
+      return callProviderMethod(provider, "submitCommands", request);
+    },
+
     async transfer(to, amount, instrument, options = {}) {
       const provider = await getProvider(options);
       if (typeof provider.transfer === "function") {
         return callProviderMethod(provider, "transfer", to, amount, instrument, options);
       }
-      return callProviderMethod(provider, "submitCommands", {
+      const request = {
         to,
         amount: String(amount),
         token: tokenFromInstrument(instrument),
         memo: options.memo || options.message || "",
         options,
-      });
+      };
+      if (typeof provider.sendTransfer === "function") {
+        return callProviderMethod(provider, "sendTransfer", request);
+      }
+      return callProviderMethod(provider, "submitCommands", request);
     },
 
     async getNodeOffers(request = {}) {
@@ -263,6 +285,7 @@ export function createRockyWalletClient(options = {}) {
   let activeProvider = null;
 
   async function getClientProvider(callOptions = {}) {
+    assertNoWalletSecrets(callOptions, "provider options");
     if (options.provider) return options.provider;
     return resolveInjectedProvider(options.window || globalThis.window, callOptions);
   }
@@ -280,13 +303,17 @@ export function createRockyWalletClient(options = {}) {
       if (typeof provider.transfer === "function") {
         return callProviderMethod(provider, "transfer", recipient, amount, instrument, transferOptions);
       }
-      return callProviderMethod(provider, "submitCommands", {
+      const request = {
         to: recipient,
         amount: String(amount),
         token: tokenFromInstrument(instrument),
         memo: transferOptions.memo || transferOptions.message || "",
         options: transferOptions,
-      });
+      };
+      if (typeof provider.sendTransfer === "function") {
+        return callProviderMethod(provider, "sendTransfer", request);
+      }
+      return callProviderMethod(provider, "submitCommands", request);
     },
 
     async signMessage(message) {
@@ -295,6 +322,18 @@ export function createRockyWalletClient(options = {}) {
 
     async submitCommands(command) {
       return callProviderMethod(requireProvider(), "submitCommands", command);
+    },
+
+    async buildTransfer(command) {
+      return callProviderMethod(requireProvider(), "buildTransfer", command);
+    },
+
+    async sendTransfer(command) {
+      const provider = requireProvider();
+      if (typeof provider.sendTransfer === "function") {
+        return callProviderMethod(provider, "sendTransfer", command);
+      }
+      return callProviderMethod(provider, "submitCommands", command);
     },
 
     async getCoinsBalance(request = {}) {
@@ -399,6 +438,14 @@ export function createRockyWalletClient(options = {}) {
 
     submitCommands(...args) {
       return sdk.submitCommands(...args);
+    },
+
+    buildTransfer(...args) {
+      return sdk.buildTransfer(...args);
+    },
+
+    sendTransfer(...args) {
+      return sdk.sendTransfer(...args);
     },
 
     transfer(...args) {
@@ -535,6 +582,9 @@ async function callProviderMethod(provider, method, ...args) {
   if (typeof fn !== "function") {
     throw new RockyWalletError(`Rocky Wallet provider does not support ${method}`, { code: 4200 });
   }
+  for (const arg of args) {
+    assertNoWalletSecrets(arg, method);
+  }
   try {
     return await fn.apply(provider, args);
   } catch (error) {
@@ -549,6 +599,33 @@ function toRockyWalletError(error) {
     code: normalizeErrorCode(originalCode, error?.message),
     data: originalCode && typeof originalCode === "string" ? { ...(error?.data || {}), causeCode: originalCode } : error?.data,
   });
+}
+
+const FORBIDDEN_WALLET_SECRET_FIELDS = new Set([
+  "mnemonic",
+  "seed",
+  "privatekey",
+  "walletpassword",
+  "decryptedvault",
+  "recoveryphrase",
+]);
+
+function assertNoWalletSecrets(value, method, seen = new WeakSet(), path = "") {
+  if (!value || typeof value !== "object") return;
+  if (seen.has(value)) return;
+  seen.add(value);
+
+  for (const [key, nested] of Object.entries(value)) {
+    const normalizedKey = key.replace(/[_\-\s]/g, "").toLowerCase();
+    const nextPath = path ? `${path}.${key}` : key;
+    if (FORBIDDEN_WALLET_SECRET_FIELDS.has(normalizedKey)) {
+      throw new RockyWalletError(
+        `Rocky Wallet SDK request for ${method} must not include wallet secret field ${nextPath}; wallet secrets must stay inside the extension.`,
+        { code: -32602 },
+      );
+    }
+    assertNoWalletSecrets(nested, method, seen, nextPath);
+  }
 }
 
 function normalizeErrorCode(code, message = "") {

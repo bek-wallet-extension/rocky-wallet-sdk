@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { afterEach, test } from "node:test";
 
 import {
@@ -41,6 +42,13 @@ test("detects the Rocky Wallet extension provider", async () => {
     isExtensionCapableByVersion: true,
   });
   assert.equal(await rockyWallet.getWalletVersion(), "0.1.0");
+});
+
+test("does not expose direct signed-transfer submission API or types", () => {
+  const declaration = readFileSync(new URL("../src/index.d.ts", import.meta.url), "utf8");
+
+  assert.doesNotMatch(declaration, /submitSignedTransfer/);
+  assert.doesNotMatch(declaration, /SubmitSignedTransfer/);
 });
 
 test("waits for the extension initialization event before reporting availability", async () => {
@@ -97,6 +105,20 @@ test("delegates account, balance, signing, transfer, and offer calls to the exte
     status: true,
     transferId: "transfer-1",
   });
+  assert.deepEqual(
+    await sdk.buildTransfer({ fromParty: ACCOUNT.partyId, toAddress: "Rocky::party", assetSymbol: "CC", amount: "1" }),
+    {
+      unsigned_payload: "unsigned-payload",
+      payload_hash: "payload-hash-1",
+      resolved_to_party: "Rocky::party",
+      asset_symbol: "CC",
+      amount: "1",
+    },
+  );
+  assert.deepEqual(await sdk.sendTransfer({ to: "Rocky::party", token: "CC", amount: "1" }), {
+    status: true,
+    transferId: "transfer-1",
+  });
   assert.deepEqual(await sdk.transfer("Rocky::party", "2", "CC", { memo: "test" }), {
     status: true,
     transferId: "transfer-1",
@@ -118,11 +140,75 @@ test("delegates account, balance, signing, transfer, and offer calls to the exte
       "getCoinsBalance",
       "signMessage",
       "submitCommands",
+      "buildTransfer",
+      "sendTransfer",
       "transfer",
       "getNodeOffers",
       "submitInstructionChoice",
     ],
   );
+});
+
+test("rejects wallet secret fields before provider calls", async () => {
+  const calls = [];
+  const sdk = createRockyWalletSdk({ provider: makeProvider({ calls }) });
+
+  await assert.rejects(
+    () =>
+      sdk.sendTransfer({
+        to: "Rocky::party",
+        token: "CC",
+        amount: "1",
+        wallet_password: "must-stay-local",
+      }),
+    (error) =>
+      error instanceof RockyWalletError &&
+      error.code === -32602 &&
+      /wallet_password/.test(error.message),
+  );
+  await assert.rejects(
+    () =>
+      sdk.signMessage({
+        message: "hello",
+        metadata: {
+          privateKey: "must-stay-local",
+        },
+      }),
+    (error) =>
+      error instanceof RockyWalletError &&
+      error.code === -32602 &&
+      /privateKey/.test(error.message),
+  );
+
+  assert.deepEqual(calls, []);
+});
+
+test("rejects wallet secret fields in timeout-style options before provider calls", async () => {
+  const calls = [];
+  const sdk = createRockyWalletSdk({ provider: makeProvider({ calls }) });
+
+  const methods = [
+    () => sdk.getPrimaryAccount({ mnemonic: "must-stay-local" }),
+    () => sdk.getActiveAccount({ seed: "must-stay-local" }),
+    () => sdk.getAccounts({ recovery_phrase: "must-stay-local" }),
+    () => sdk.getActiveNetwork({ walletPassword: "must-stay-local" }),
+    () => sdk.getWalletVersion({ decrypted_vault: "must-stay-local" }),
+    () => sdk.disconnect({ private_key: "must-stay-local" }),
+    () => sdk.isConnected({ privateKey: "must-stay-local" }),
+    () => sdk.status({ wallet_password: "must-stay-local" }),
+  ];
+
+  for (const call of methods) {
+    await assert.rejects(
+      call,
+      (error) =>
+        error instanceof RockyWalletError &&
+        error.code === -32602 &&
+        /wallet secret field/.test(error.message),
+    );
+  }
+
+  assert.deepEqual(calls, []);
 });
 
 test("utilities match the Console SDK parser helpers", () => {
@@ -156,6 +242,29 @@ test("supports Loop-style init and connect lifecycle", async () => {
   assert.deepEqual(await client.wallet.transfer("Rocky::party", 3, "CC", { memo: "loop-style" }), {
     status: true,
     transferId: "transfer-1",
+  });
+});
+
+test("Loop-style wallet.transfer uses sendTransfer when provider has no native transfer shortcut", async () => {
+  const calls = [];
+  const provider = makeProvider({ calls });
+  delete provider.transfer;
+  const client = createRockyWalletClient({ provider });
+
+  client.init({ appName: "Rocky Exchange" });
+  await client.connect();
+
+  assert.deepEqual(await client.wallet.transfer("Rocky::party", 3, "CC", { memo: "loop-style" }), {
+    status: true,
+    transferId: "transfer-1",
+  });
+  assert.equal(calls.at(-1).method, "sendTransfer");
+  assert.deepEqual(calls.at(-1).params, {
+    to: "Rocky::party",
+    amount: "3",
+    token: "CC",
+    memo: "loop-style",
+    options: { memo: "loop-style" },
   });
 });
 
@@ -228,6 +337,20 @@ function makeProvider({ calls = [], version = "0.1.0" } = {}) {
     },
     async submitCommands(input) {
       calls.push({ method: "submitCommands", params: input });
+      return { status: true, transferId: "transfer-1" };
+    },
+    async buildTransfer(input) {
+      calls.push({ method: "buildTransfer", params: input });
+      return {
+        unsigned_payload: "unsigned-payload",
+        payload_hash: "payload-hash-1",
+        resolved_to_party: input.toAddress,
+        asset_symbol: input.assetSymbol,
+        amount: input.amount,
+      };
+    },
+    async sendTransfer(input) {
+      calls.push({ method: "sendTransfer", params: input });
       return { status: true, transferId: "transfer-1" };
     },
     async transfer(to, amount, instrument, options) {
