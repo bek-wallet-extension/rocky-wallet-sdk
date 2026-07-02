@@ -101,6 +101,11 @@ test("delegates account, balance, signing, transfer, and offer calls to the exte
     }),
     "rocky-wallet:signed",
   );
+  assert.equal(await sdk.signLoginChallenge("login challenge", { app: "Rocky Exchange" }), "rocky-wallet:signed");
+  assert.deepEqual(calls.at(-1).params, {
+    message: { hex: "0x6c6f67696e206368616c6c656e6765" },
+    metaData: { app: "Rocky Exchange", purpose: "authentication" },
+  });
   assert.deepEqual(await sdk.submitCommands({ to: "Rocky::party", token: "CC", amount: "1" }), {
     status: true,
     transferId: "transfer-1",
@@ -138,6 +143,7 @@ test("delegates account, balance, signing, transfer, and offer calls to the exte
       "getActiveNetwork",
       "getPrimaryAccount",
       "getCoinsBalance",
+      "signMessage",
       "signMessage",
       "submitCommands",
       "buildTransfer",
@@ -181,6 +187,40 @@ test("rejects wallet secret fields before provider calls", async () => {
   );
 
   assert.deepEqual(calls, []);
+});
+
+test("builds Console-compatible login challenge signatures", async () => {
+  const calls = [];
+  const sdk = createRockyWalletSdk({ provider: makeProvider({ calls }) });
+
+  await assert.rejects(
+    () => sdk.signLoginChallenge("  "),
+    (error) =>
+      error instanceof RockyWalletError &&
+      error.code === -32602 &&
+      /login challenge/.test(error.message),
+  );
+
+  assert.equal(
+    await sdk.signLoginChallenge("Rocky Exchange login", {
+      app: "Rocky Exchange",
+      metaData: { nonce: "nonce-1" },
+    }),
+    "rocky-wallet:signed",
+  );
+  assert.deepEqual(calls, [
+    {
+      method: "signMessage",
+      params: {
+        message: { hex: "0x526f636b792045786368616e6765206c6f67696e" },
+        metaData: {
+          app: "Rocky Exchange",
+          purpose: "authentication",
+          nonce: "nonce-1",
+        },
+      },
+    },
+  ]);
 });
 
 test("rejects wallet secret fields in timeout-style options before provider calls", async () => {
