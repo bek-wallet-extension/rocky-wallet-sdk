@@ -3,9 +3,11 @@ import { readFileSync } from "node:fs";
 import { afterEach, test } from "node:test";
 
 import {
+  ROCKY_ASSET_SYMBOLS,
   RockyWalletError,
   createRockyWalletClient,
   createRockyWalletSdk,
+  resolveRockyAssetSymbol,
   rockyWallet,
   utils,
 } from "../src/index.js";
@@ -49,6 +51,17 @@ test("does not expose direct signed-transfer submission API or types", () => {
 
   assert.doesNotMatch(declaration, /submitSignedTransfer/);
   assert.doesNotMatch(declaration, /SubmitSignedTransfer/);
+});
+
+test("exposes CBTC as a supported Rocky asset and normalizes BTC instruments", () => {
+  const declaration = readFileSync(new URL("../src/index.d.ts", import.meta.url), "utf8");
+
+  assert.deepEqual(ROCKY_ASSET_SYMBOLS, ["CC", "USDCx", "CBTC"]);
+  assert.equal(resolveRockyAssetSymbol("CBTC"), "CBTC");
+  assert.equal(resolveRockyAssetSymbol("cBTC"), "CBTC");
+  assert.equal(resolveRockyAssetSymbol("BTC"), "CBTC");
+  assert.equal(resolveRockyAssetSymbol({ instrument_id: "cBTC-mainnet" }), "CBTC");
+  assert.match(declaration, /export type RockyAssetSymbol = "CC" \| "USDCx" \| "CBTC"/);
 });
 
 test("waits for the extension initialization event before reporting availability", async () => {
@@ -305,6 +318,41 @@ test("Loop-style wallet.transfer uses sendTransfer when provider has no native t
     token: "CC",
     memo: "loop-style",
     options: { memo: "loop-style" },
+  });
+});
+
+test("normalizes cBTC instruments for native and fallback transfer providers", async () => {
+  const nativeCalls = [];
+  const nativeSdk = createRockyWalletSdk({ provider: makeProvider({ calls: nativeCalls }) });
+
+  await nativeSdk.transfer("Cantex::party", "0.0001", { instrument_id: "cBTC-mainnet" });
+  assert.deepEqual(nativeCalls.at(-1), {
+    method: "transfer",
+    params: {
+      to: "Cantex::party",
+      amount: "0.0001",
+      instrument: "CBTC",
+      options: {},
+    },
+  });
+
+  const fallbackCalls = [];
+  const fallbackProvider = makeProvider({ calls: fallbackCalls });
+  delete fallbackProvider.transfer;
+  const fallbackClient = createRockyWalletClient({ provider: fallbackProvider });
+  fallbackClient.init({ appName: "Rocky Exchange" });
+  await fallbackClient.connect();
+
+  await fallbackClient.wallet.transfer("Cantex::party", "0.0001", "cBTC");
+  assert.deepEqual(fallbackCalls.at(-1), {
+    method: "sendTransfer",
+    params: {
+      to: "Cantex::party",
+      amount: "0.0001",
+      token: "CBTC",
+      memo: "",
+      options: {},
+    },
   });
 });
 

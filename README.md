@@ -43,6 +43,10 @@ await rocky.wallet.transfer("Rocky::party", "1", "CC", {
   memo: "hello",
 });
 
+await rocky.wallet.transfer("Cantex::party", "0.0001", "CBTC", {
+  memo: "cBTC payment",
+});
+
 // For explicit transaction flows, the provider may expose backend relay steps.
 // Signing still happens inside the Rocky Wallet extension.
 const unsigned = await rocky.wallet.buildTransfer({
@@ -58,6 +62,19 @@ await rocky.wallet.sendTransfer({
   amount: "1",
 });
 ```
+
+## Supported Assets
+
+The SDK exports `ROCKY_ASSET_SYMBOLS` with the canonical wallet symbols:
+
+- `CC`
+- `USDCx`
+- `CBTC`
+
+For `transfer()` calls, `BTC`, `cBTC`, `CBTC`, and instrument objects whose `id` or
+`instrument_id` contains `BTC` are normalized to the canonical `CBTC` symbol before
+the request is sent to the Rocky Wallet provider. Explicit transfer requests should
+use `token: "CBTC"` or `assetSymbol: "CBTC"`.
 
 Console-compatible flat API:
 
