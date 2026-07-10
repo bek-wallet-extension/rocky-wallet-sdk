@@ -264,6 +264,34 @@ test("rejects wallet secret fields in timeout-style options before provider call
   assert.deepEqual(calls, []);
 });
 
+test("rejects wallet secret field name variants via substring matching", async () => {
+  const calls = [];
+  const sdk = createRockyWalletSdk({ provider: makeProvider({ calls }) });
+
+  const methods = [
+    () => sdk.getPrimaryAccount({ seedPhrase: "must-stay-local" }),
+    () => sdk.getActiveAccount({ privateKeyHex: "must-stay-local" }),
+    () => sdk.getAccounts({ backupPhrase: "must-stay-local" }),
+    () => sdk.getActiveNetwork({ walletSeed: "must-stay-local" }),
+    () => sdk.getWalletVersion({ xprv: "must-stay-local" }),
+    () => sdk.disconnect({ keystoreJson: "must-stay-local" }),
+    () => sdk.isConnected({ secretKey: "must-stay-local" }),
+    () => sdk.status({ passphrase: "must-stay-local" }),
+  ];
+
+  for (const call of methods) {
+    await assert.rejects(
+      call,
+      (error) =>
+        error instanceof RockyWalletError &&
+        error.code === -32602 &&
+        /wallet secret field/.test(error.message),
+    );
+  }
+
+  assert.deepEqual(calls, []);
+});
+
 test("utilities match the Console SDK parser helpers", () => {
   const bytes = new Uint8Array([104, 101, 108, 108, 111]);
 

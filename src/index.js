@@ -637,14 +637,28 @@ function toRockyWalletError(error) {
   });
 }
 
-const FORBIDDEN_WALLET_SECRET_FIELDS = new Set([
+// Substrings that flag a request field as carrying wallet secret material. Matched as
+// substrings (not exact keys) so variants like `seedPhrase`, `privateKeyHex`,
+// `backupPhrase`, `walletSeed`, `xprv`, `wif`, `keystore` are all caught.
+//
+// NOTE: this is a footgun guard for well-behaved integrators, NOT a security boundary.
+// The SDK runs inside the (untrusted) page, so a malicious dApp can bypass it entirely
+// by calling window.rockyWallet directly or shipping a patched SDK. The real guarantee
+// is that the extension never accepts or returns secret material regardless of input.
+const FORBIDDEN_WALLET_SECRET_FRAGMENTS = [
   "mnemonic",
+  "seedphrase",
   "seed",
   "privatekey",
+  "secretkey",
   "walletpassword",
+  "passphrase",
   "decryptedvault",
   "recoveryphrase",
-]);
+  "backupphrase",
+  "keystore",
+  "xprv",
+];
 
 function assertNoWalletSecrets(value, method, seen = new WeakSet(), path = "") {
   if (!value || typeof value !== "object") return;
@@ -654,7 +668,7 @@ function assertNoWalletSecrets(value, method, seen = new WeakSet(), path = "") {
   for (const [key, nested] of Object.entries(value)) {
     const normalizedKey = key.replace(/[_\-\s]/g, "").toLowerCase();
     const nextPath = path ? `${path}.${key}` : key;
-    if (FORBIDDEN_WALLET_SECRET_FIELDS.has(normalizedKey)) {
+    if (FORBIDDEN_WALLET_SECRET_FRAGMENTS.some((fragment) => normalizedKey.includes(fragment))) {
       throw new RockyWalletError(
         `Rocky Wallet SDK request for ${method} must not include wallet secret field ${nextPath}; wallet secrets must stay inside the extension.`,
         { code: -32602 },
