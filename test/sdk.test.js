@@ -277,6 +277,7 @@ test("rejects wallet secret field name variants via substring matching", async (
     () => sdk.disconnect({ keystoreJson: "must-stay-local" }),
     () => sdk.isConnected({ secretKey: "must-stay-local" }),
     () => sdk.status({ passphrase: "must-stay-local" }),
+    () => sdk.status({ wif: "must-stay-local" }),
   ];
 
   for (const call of methods) {

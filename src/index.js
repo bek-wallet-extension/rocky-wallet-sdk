@@ -658,6 +658,7 @@ const FORBIDDEN_WALLET_SECRET_FRAGMENTS = [
   "backupphrase",
   "keystore",
   "xprv",
+  "wif",
 ];
 
 function assertNoWalletSecrets(value, method, seen = new WeakSet(), path = "") {

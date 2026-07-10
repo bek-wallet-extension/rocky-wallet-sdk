@@ -140,6 +140,10 @@ The SDK exposes a `rockyWallet` object with Console-style method names:
 Unsupported Console SDK methods are present and reject with `RockyWalletError` code `4200`.
 This keeps migrations explicit while avoiding silent no-ops.
 
+`submitInstructionChoice` is exposed only for Console API compatibility. The Rocky
+Wallet extension rejects page-originated offer accept/reject requests; users must perform
+those actions through extension-owned UI or an explicitly enabled extension workflow.
+
 The SDK also exposes a Loop-inspired `rocky` client and `createRockyWalletClient()` factory:
 
 - `rocky.init({ appName, onAccept, onReject })`
@@ -180,10 +184,10 @@ window.rockyWallet = {
 If the SDK loads before the extension provider is injected, it waits for the
 `rockyWallet#initialized` browser event before failing availability checks.
 
-The SDK rejects request objects containing wallet secret fields such as
-`mnemonic`, `seed`, `private_key`, `privateKey`, `wallet_password`, `walletPassword`,
-`decrypted_vault`, `decryptedVault`, `recovery_phrase`, or `recoveryPhrase`.
-These values must stay inside the Rocky Wallet extension vault.
+The SDK rejects request objects containing common wallet secret field variants such as
+`mnemonic`, `seedPhrase`, `privateKeyHex`, `walletPassword`, `recoveryPhrase`, `xprv`,
+`wif`, and `keystore`. This is an integration guard, not a security boundary; these values
+must stay inside the Rocky Wallet extension vault.
 
 ## Utilities
 
