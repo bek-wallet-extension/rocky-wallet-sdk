@@ -1,4 +1,4 @@
-export declare const MINIMAL_CAPABLE_VERSION = "0.1.0";
+export declare const MINIMAL_CAPABLE_VERSION = "1.0.0";
 export declare const ROCKY_WALLET_INITIALIZED_EVENT = "rockyWallet#initialized";
 export declare const ROCKY_ASSET_SYMBOLS: readonly ["CC", "USDCx", "CBTC"];
 

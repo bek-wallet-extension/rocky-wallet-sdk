@@ -165,7 +165,7 @@ The SDK expects the Rocky Wallet extension content script to inject:
 ```ts
 window.rockyWallet = {
   isRockyWallet: true,
-  version: "0.1.0",
+  version: "1.0.0",
   connect,
   disconnect,
   getPrimaryAccount,

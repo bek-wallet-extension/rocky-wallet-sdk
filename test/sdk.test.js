@@ -39,11 +39,11 @@ test("detects the Rocky Wallet extension provider", async () => {
 
   assert.deepEqual(await rockyWallet.checkExtensionAvailability(), {
     status: "installed",
-    currentVersion: "0.1.0",
-    minimalCapableVersion: "0.1.0",
+    currentVersion: "1.0.0",
+    minimalCapableVersion: "1.0.0",
     isExtensionCapableByVersion: true,
   });
-  assert.equal(await rockyWallet.getWalletVersion(), "0.1.0");
+  assert.equal(await rockyWallet.getWalletVersion(), "1.0.0");
 });
 
 test("does not expose direct signed-transfer submission API or types", () => {
@@ -83,7 +83,7 @@ test("returns notInstalled when no extension provider is injected", async () => 
 
   assert.deepEqual(await rockyWallet.checkExtensionAvailability({ timeoutMs: 1 }), {
     status: "notInstalled",
-    minimalCapableVersion: "0.1.0",
+    minimalCapableVersion: "1.0.0",
     isExtensionCapableByVersion: false,
   });
   await assert.rejects(() => rockyWallet.getPrimaryAccount({ timeoutMs: 1 }), RockyWalletError);
@@ -424,7 +424,7 @@ function makeWindow(provider) {
   return win;
 }
 
-function makeProvider({ calls = [], version = "0.1.0" } = {}) {
+function makeProvider({ calls = [], version = "1.0.0" } = {}) {
   return {
     isRockyWallet: true,
     version,
