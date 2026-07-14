@@ -152,6 +152,13 @@ export function createRockyWalletSdk(options = {}) {
       return { items: result?.tokens || result?.items || [] };
     },
 
+    async getAssetCatalog(callOptions = {}) {
+      const provider = await getProvider(callOptions);
+      const result = await callProviderMethod(provider, "getAssetCatalog");
+      if (Array.isArray(result)) return result;
+      return result?.items || result?.assets || [];
+    },
+
     async signMessage(request) {
       const provider = await getProvider(request || {});
       return callProviderMethod(provider, "signMessage", request);
@@ -181,6 +188,11 @@ export function createRockyWalletSdk(options = {}) {
     },
 
     async transfer(to, amount, instrument, options = {}) {
+      if (isAssetTransferRequest(to)) {
+        const provider = await getProvider(to);
+        requireDynamicAssetProvider(provider);
+        return callProviderMethod(provider, "sendTransfer", normalizeAssetTransferRequest(to));
+      }
       const provider = await getProvider(options);
       const token = resolveRockyAssetSymbol(instrument);
       if (typeof provider.transfer === "function") {
@@ -307,6 +319,10 @@ export function createRockyWalletClient(options = {}) {
   const wallet = {
     async transfer(recipient, amount, instrument, transferOptions = {}) {
       const provider = requireProvider();
+      if (isAssetTransferRequest(recipient)) {
+        requireDynamicAssetProvider(provider);
+        return callProviderMethod(provider, "sendTransfer", normalizeAssetTransferRequest(recipient));
+      }
       const token = resolveRockyAssetSymbol(instrument);
       if (typeof provider.transfer === "function") {
         return callProviderMethod(provider, "transfer", recipient, amount, token, transferOptions);
@@ -350,6 +366,12 @@ export function createRockyWalletClient(options = {}) {
 
     async getCoinsBalance(request = {}) {
       return callProviderMethod(requireProvider(), "getCoinsBalance", request);
+    },
+
+    async getAssetCatalog() {
+      const result = await callProviderMethod(requireProvider(), "getAssetCatalog");
+      if (Array.isArray(result)) return result;
+      return result?.items || result?.assets || [];
     },
   };
 
@@ -442,6 +464,10 @@ export function createRockyWalletClient(options = {}) {
 
     getCoinsBalance(...args) {
       return sdk.getCoinsBalance(...args);
+    },
+
+    getAssetCatalog(...args) {
+      return sdk.getAssetCatalog(...args);
     },
 
     signMessage(...args) {
@@ -596,10 +622,41 @@ function compareVersions(actual, minimum) {
 }
 
 export function resolveRockyAssetSymbol(instrument) {
-  const id = String(instrument?.instrument_id || instrument?.id || instrument || "CC").toUpperCase();
+  const rawId = String(instrument?.instrument_id || instrument?.id || instrument || "CC").trim();
+  const id = rawId.toUpperCase();
   if (id.includes("USDC")) return "USDCx";
   if (id.includes("BTC")) return "CBTC";
-  return "CC";
+  if (id === "CC" || id === "CANTON COIN") return "CC";
+  throw new RockyWalletError(`Unsupported asset symbol: ${rawId}`, { code: -32602 });
+}
+
+function isAssetTransferRequest(value) {
+  return Boolean(value && typeof value === "object" && !Array.isArray(value));
+}
+
+function requireDynamicAssetProvider(provider) {
+  if (typeof provider?.getAssetCatalog !== "function") {
+    throw new RockyWalletError("Rocky Wallet provider does not support dynamic assets", { code: 4200 });
+  }
+}
+
+function normalizeAssetTransferRequest(input) {
+  const assetId = String(input.asset_id || input.assetId || "").trim();
+  const rawSymbol = String(input.symbol || "").trim();
+  const symbol = assetId ? rawSymbol : resolveRockyAssetSymbol(rawSymbol);
+  if (!assetId && !symbol) {
+    throw new RockyWalletError("Asset transfer requires asset_id or symbol", { code: -32602 });
+  }
+
+  const request = {
+    to: String(input.to || ""),
+    amount: String(input.amount ?? ""),
+  };
+  if (assetId) request.asset_id = assetId;
+  if (symbol) request.symbol = symbol;
+  const memo = input.memo ?? input.message;
+  if (memo !== undefined) request.memo = String(memo);
+  return request;
 }
 
 function subscribeToWindowEvent(win, eventName, onChange) {

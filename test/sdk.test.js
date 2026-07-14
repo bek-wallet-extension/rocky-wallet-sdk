@@ -385,6 +385,120 @@ test("normalizes cBTC instruments for native and fallback transfer providers", a
   });
 });
 
+test("reads the configured asset catalog from a capable extension", async () => {
+  const calls = [];
+  const catalog = [{
+    asset_id: "cusd-mainnet",
+    asset_type: "token_standard",
+    symbol: "CUSD",
+    name: "Canton USD",
+    decimals: 10,
+    enabled: true,
+    can_send: true,
+  }];
+  const provider = makeProvider({ calls });
+  provider.getAssetCatalog = async () => {
+    calls.push({ method: "getAssetCatalog" });
+    return catalog;
+  };
+
+  const sdk = createRockyWalletSdk({ provider });
+
+  assert.deepEqual(await sdk.getAssetCatalog(), catalog);
+  assert.deepEqual(calls, [{ method: "getAssetCatalog" }]);
+});
+
+test("sends a configured asset by canonical asset id without forwarding registry identity", async () => {
+  const calls = [];
+  const provider = makeProvider({ calls, version: "1.0.1" });
+  provider.getAssetCatalog = async () => [];
+  const sdk = createRockyWalletSdk({ provider });
+
+  await sdk.transfer({
+    asset_id: "cusd-mainnet",
+    symbol: "CUSD",
+    to: "Cantex::party",
+    amount: "0.1",
+    memo: "invoice-1",
+    instrument_admin: "must-not-be-forwarded",
+    instrument_id: "must-not-be-forwarded",
+  });
+
+  assert.deepEqual(calls, [{
+    method: "sendTransfer",
+    params: {
+      asset_id: "cusd-mainnet",
+      symbol: "CUSD",
+      to: "Cantex::party",
+      amount: "0.1",
+      memo: "invoice-1",
+    },
+  }]);
+});
+
+test("keeps legacy positional transfers compatible with extension 1.0.0", async () => {
+  const calls = [];
+  const provider = makeProvider({ calls, version: "1.0.0" });
+  delete provider.getAssetCatalog;
+  const sdk = createRockyWalletSdk({ provider });
+
+  await sdk.transfer("Rocky::party", "2", "USDCx");
+
+  assert.deepEqual(calls, [{
+    method: "transfer",
+    params: {
+      to: "Rocky::party",
+      amount: "2",
+      instrument: "USDCx",
+      options: {},
+    },
+  }]);
+  await assert.rejects(
+    () => sdk.getAssetCatalog(),
+    (error) => error instanceof RockyWalletError && error.code === 4200,
+  );
+});
+
+test("blocks asset-id transfers when the extension lacks dynamic asset support", async () => {
+  const calls = [];
+  const provider = makeProvider({ calls, version: "1.0.0" });
+  delete provider.getAssetCatalog;
+  const sdk = createRockyWalletSdk({ provider });
+
+  await assert.rejects(
+    () => sdk.transfer({ asset_id: "cusd-mainnet", symbol: "CUSD", to: "Cantex::party", amount: "0.1" }),
+    (error) => error instanceof RockyWalletError && error.code === 4200 && /dynamic assets/.test(error.message),
+  );
+  assert.deepEqual(calls, []);
+});
+
+test("rejects unknown legacy asset symbols instead of aliasing them to CC", async () => {
+  const calls = [];
+  const sdk = createRockyWalletSdk({ provider: makeProvider({ calls }) });
+
+  await assert.rejects(
+    () => sdk.transfer("Cantex::party", "0.1", "CUSD"),
+    (error) => error instanceof RockyWalletError && /Unsupported asset symbol: CUSD/.test(error.message),
+  );
+  assert.deepEqual(calls, []);
+});
+
+test("does not import WebCrypto keys in the dApp SDK", () => {
+  const source = readFileSync(new URL("../src/index.js", import.meta.url), "utf8");
+
+  assert.doesNotMatch(source, /subtle\s*\.\s*importKey|SubtleCrypto|crypto\s*\.\s*subtle/i);
+});
+
+test("declares generic asset catalog and transfer APIs", () => {
+  const declaration = readFileSync(new URL("../src/index.d.ts", import.meta.url), "utf8");
+
+  assert.match(declaration, /export interface RockyAssetIdentity/);
+  assert.match(declaration, /export interface RockyAssetDescriptor extends RockyAssetIdentity/);
+  assert.match(declaration, /asset_id\?: string/);
+  assert.match(declaration, /getAssetCatalog\([^)]*\): Promise<RockyAssetDescriptor\[\]>/);
+  assert.match(declaration, /transfer\(request: RockyAssetTransferRequest\)/);
+});
+
 test("wallet facade rejects with a stable SDK error before connection", async () => {
   const client = createRockyWalletClient({ provider: makeProvider() });
   client.init({ appName: "Rocky Exchange" });

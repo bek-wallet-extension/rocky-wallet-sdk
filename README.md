@@ -47,6 +47,19 @@ await rocky.wallet.transfer("Cantex::party", "0.0001", "CBTC", {
   memo: "cBTC payment",
 });
 
+// Generic Canton Token Standard assets are discovered from the wallet catalog
+// and transferred by the backend-issued asset_id.
+const assets = await rocky.getAssetCatalog();
+const cusd = assets.find((asset) => asset.symbol === "CUSD" && asset.can_send);
+if (cusd) {
+  await rocky.wallet.transfer({
+    asset_id: cusd.asset_id,
+    symbol: cusd.symbol,
+    to: "Cantex::party",
+    amount: "0.1",
+  });
+}
+
 // For explicit transaction flows, the provider may expose backend relay steps.
 // Signing still happens inside the Rocky Wallet extension.
 const unsigned = await rocky.wallet.buildTransfer({
@@ -63,18 +76,34 @@ await rocky.wallet.sendTransfer({
 });
 ```
 
-## Supported Assets
+## Assets And Compatibility
 
-The SDK exports `ROCKY_ASSET_SYMBOLS` with the canonical wallet symbols:
+`getAssetCatalog()` returns the assets currently enabled in the Rocky Wallet dashboard.
+Configured Canton Token Standard assets are identified by `asset_id`; dApps must use that
+ID for generic transfers and must not submit `instrument_admin` or `instrument_id` values.
+
+The SDK still exports `ROCKY_ASSET_SYMBOLS` for the legacy extension contract:
 
 - `CC`
 - `USDCx`
 - `CBTC`
 
-For `transfer()` calls, `BTC`, `cBTC`, `CBTC`, and instrument objects whose `id` or
+For positional `transfer()` calls, `BTC`, `cBTC`, `CBTC`, and instrument objects whose `id` or
 `instrument_id` contains `BTC` are normalized to the canonical `CBTC` symbol before
-the request is sent to the Rocky Wallet provider. Explicit transfer requests should
-use `token: "CBTC"` or `assetSymbol: "CBTC"`.
+the request is sent to the Rocky Wallet provider. Unknown positional symbols are rejected;
+they are never aliased to `CC`.
+
+Chrome Web Store extension `1.0.0` does not expose `getAssetCatalog()` and supports only
+the legacy `CC`, `USDCx`, and `CBTC` positional transfer path. Feature-detect the provider
+before enabling generic assets:
+
+```ts
+const supportsDynamicAssets =
+  typeof window.rockyWallet?.getAssetCatalog === "function";
+```
+
+Calling the SDK's `getAssetCatalog()` against an older provider rejects with
+`RockyWalletError` code `4200`; legacy positional transfers continue to work.
 
 Console-compatible flat API:
 
@@ -125,11 +154,13 @@ The SDK exposes a `rockyWallet` object with Console-style method names:
 - `getCoinsBalance(data)`
 - `getBalance(data)`
 - `getCoinsList(data)`
+- `getAssetCatalog()`
 - `signMessage(data)`
 - `submitCommands(data)`
 - `buildTransfer(data)`
 - `sendTransfer(data)`
-- `transfer(to, amount, instrument, options)`
+- `transfer({ asset_id, symbol, to, amount, memo })`
+- `transfer(to, amount, instrument, options)` (legacy)
 - `getOffers(data)`
 - `getNodeOffers(data)`
 - `submitInstructionChoice(data)`
@@ -151,7 +182,9 @@ The SDK also exposes a Loop-inspired `rocky` client and `createRockyWalletClient
 - `rocky.autoConnect()`
 - `rocky.disconnect()`
 - `rocky.provider`
-- `rocky.wallet.transfer(to, amount, instrument, options)`
+- `rocky.getAssetCatalog()`
+- `rocky.wallet.transfer({ asset_id, symbol, to, amount, memo })`
+- `rocky.wallet.transfer(to, amount, instrument, options)` (legacy)
 - `rocky.wallet.signMessage(data)`
 - `rocky.wallet.submitCommands(data)`
 - `rocky.wallet.buildTransfer(data)`
@@ -171,6 +204,7 @@ window.rockyWallet = {
   getPrimaryAccount,
   getActiveNetwork,
   getCoinsBalance,
+  getAssetCatalog,
   signMessage,
   submitCommands,
   buildTransfer,
@@ -188,6 +222,9 @@ The SDK rejects request objects containing common wallet secret field variants s
 `mnemonic`, `seedPhrase`, `privateKeyHex`, `walletPassword`, `recoveryPhrase`, `xprv`,
 `wif`, and `keystore`. This is an integration guard, not a security boundary; these values
 must stay inside the Rocky Wallet extension vault.
+
+The dApp SDK does not import signing keys or call `crypto.subtle.importKey`; all key use and
+transaction signing remain inside the Rocky Wallet extension.
 
 ## Utilities
 

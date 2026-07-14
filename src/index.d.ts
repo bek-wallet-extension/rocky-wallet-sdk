@@ -3,6 +3,41 @@ export declare const ROCKY_WALLET_INITIALIZED_EVENT = "rockyWallet#initialized";
 export declare const ROCKY_ASSET_SYMBOLS: readonly ["CC", "USDCx", "CBTC"];
 
 export type RockyAssetSymbol = "CC" | "USDCx" | "CBTC";
+export interface RockyAssetIdentity {
+  asset_id: string;
+  instrument_admin?: string;
+  instrument_id?: string;
+}
+
+export interface RockyAssetDescriptor extends RockyAssetIdentity {
+  asset_type: "canton_coin" | "token_standard";
+  symbol: string;
+  name: string;
+  decimals: number;
+  logo_url?: string;
+  enabled: boolean;
+  configured?: boolean;
+  can_receive?: boolean;
+  can_send: boolean;
+  can_auto_accept?: boolean;
+  auto_accept_default?: boolean;
+  sort_order?: number;
+  price_mode?: "fixed" | "ticker" | "none";
+  fixed_price_usd?: string;
+  ticker_pair?: string;
+  registry_verified_at?: string;
+  [key: string]: unknown;
+}
+
+export interface RockyAssetTransferRequest {
+  asset_id?: string;
+  symbol?: string;
+  to: string;
+  amount: string | number;
+  memo?: string;
+  message?: string;
+}
+
 export type RockyAssetInstrument =
   | RockyAssetSymbol
   | string
@@ -106,6 +141,7 @@ export type GetCoinsResponse = {
 };
 
 export type RockyTokenBalance = {
+  asset_id?: string;
   symbol: RockyAssetSymbol | string;
   amount?: string;
   priceUsd?: string;
@@ -125,10 +161,12 @@ export type SignSendRequest = {
 };
 
 export type BuildTransferRequest = {
+  asset_id?: string;
   fromParty?: string;
   toAddress?: string;
   to?: string;
   assetSymbol?: RockyAssetSymbol | string;
+  symbol?: string;
   token?: RockyAssetSymbol | string;
   amount: string;
   memo?: string;
@@ -177,6 +215,7 @@ export interface RockyWalletProvider {
   getAccounts?: () => Promise<RockyAccount[] | undefined>;
   getActiveNetwork?: () => Promise<Network>;
   getCoinsBalance: (request?: GetBalanceRequest) => Promise<GetCoinsResponse>;
+  getAssetCatalog?: () => Promise<RockyAssetDescriptor[] | { items?: RockyAssetDescriptor[]; assets?: RockyAssetDescriptor[] }>;
   signMessage: (request: SignMessageRequest) => Promise<SignedMessageResponse>;
   submitCommands: (request: SignSendRequest | Record<string, unknown>) => Promise<SignSendResponse>;
   buildTransfer?: (request: BuildTransferRequest | Record<string, unknown>) => Promise<BuildTransferResponse>;
@@ -222,11 +261,13 @@ export interface RockyWalletSdk {
   getCoinsBalance(request?: GetBalanceRequest): Promise<GetCoinsResponse>;
   getBalance(request?: GetBalanceRequest): Promise<GetCoinsResponse>;
   getCoinsList(request?: GetBalanceRequest): Promise<{ items: Array<Record<string, unknown>> }>;
+  getAssetCatalog(options?: { timeoutMs?: number }): Promise<RockyAssetDescriptor[]>;
   signMessage(request: SignMessageRequest): Promise<SignedMessageResponse>;
   signLoginChallenge(challenge: string, options?: SignLoginChallengeOptions): Promise<SignedMessageResponse>;
   submitCommands(request: SignSendRequest | Record<string, unknown>): Promise<SignSendResponse>;
   buildTransfer(request: BuildTransferRequest | Record<string, unknown>): Promise<BuildTransferResponse>;
   sendTransfer(request: SignSendRequest | BuildTransferRequest | Record<string, unknown>): Promise<SignSendResponse>;
+  transfer(request: RockyAssetTransferRequest): Promise<SignSendResponse>;
   transfer(to: string, amount: string | number, instrument: RockyAssetInstrument, options?: Record<string, unknown>): Promise<SignSendResponse>;
   getOffers(request?: OffersRequest): Promise<OffersResponse>;
   getNodeOffers(request?: OffersRequest): Promise<OffersResponse>;
@@ -250,6 +291,7 @@ export interface RockyWalletSdk {
 }
 
 export interface RockyWalletClientWallet {
+  transfer(request: RockyAssetTransferRequest): Promise<SignSendResponse>;
   transfer(to: string, amount: string | number, instrument: RockyAssetInstrument, options?: Record<string, unknown>): Promise<SignSendResponse>;
   signMessage(request: SignMessageRequest | string): Promise<SignedMessageResponse>;
   signLoginChallenge(challenge: string, options?: SignLoginChallengeOptions): Promise<SignedMessageResponse>;
@@ -257,6 +299,7 @@ export interface RockyWalletClientWallet {
   buildTransfer(request: BuildTransferRequest | Record<string, unknown>): Promise<BuildTransferResponse>;
   sendTransfer(request: SignSendRequest | BuildTransferRequest | Record<string, unknown>): Promise<SignSendResponse>;
   getCoinsBalance(request?: GetBalanceRequest): Promise<GetCoinsResponse>;
+  getAssetCatalog(): Promise<RockyAssetDescriptor[]>;
 }
 
 export interface RockyWalletClient {
@@ -272,11 +315,13 @@ export interface RockyWalletClient {
   getAccounts(options?: { timeoutMs?: number }): Promise<RockyAccount[] | undefined>;
   getActiveNetwork(options?: { timeoutMs?: number }): Promise<Network>;
   getCoinsBalance(request?: GetBalanceRequest): Promise<GetCoinsResponse>;
+  getAssetCatalog(options?: { timeoutMs?: number }): Promise<RockyAssetDescriptor[]>;
   signMessage(request: SignMessageRequest): Promise<SignedMessageResponse>;
   signLoginChallenge(challenge: string, options?: SignLoginChallengeOptions): Promise<SignedMessageResponse>;
   submitCommands(request: SignSendRequest | Record<string, unknown>): Promise<SignSendResponse>;
   buildTransfer(request: BuildTransferRequest | Record<string, unknown>): Promise<BuildTransferResponse>;
   sendTransfer(request: SignSendRequest | BuildTransferRequest | Record<string, unknown>): Promise<SignSendResponse>;
+  transfer(request: RockyAssetTransferRequest): Promise<SignSendResponse>;
   transfer(to: string, amount: string | number, instrument: RockyAssetInstrument, options?: Record<string, unknown>): Promise<SignSendResponse>;
   getOffers(request?: OffersRequest): Promise<OffersResponse>;
   getNodeOffers(request?: OffersRequest): Promise<OffersResponse>;
