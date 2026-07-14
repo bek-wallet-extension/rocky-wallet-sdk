@@ -53,6 +53,13 @@ test("does not expose direct signed-transfer submission API or types", () => {
   assert.doesNotMatch(declaration, /SubmitSignedTransfer/);
 });
 
+test("declares nullable catalog identities returned for unknown assets", () => {
+  const declaration = readFileSync(new URL("../src/index.d.ts", import.meta.url), "utf8");
+
+  assert.match(declaration, /asset_id: string \| null;/);
+  assert.match(declaration, /asset_id\?: string \| null;/);
+});
+
 test("exposes CBTC as a supported Rocky asset and normalizes BTC instruments", () => {
   const declaration = readFileSync(new URL("../src/index.d.ts", import.meta.url), "utf8");
 
@@ -497,6 +504,14 @@ test("declares generic asset catalog and transfer APIs", () => {
   assert.match(declaration, /asset_id\?: string/);
   assert.match(declaration, /getAssetCatalog\([^)]*\): Promise<RockyAssetDescriptor\[\]>/);
   assert.match(declaration, /transfer\(request: RockyAssetTransferRequest\)/);
+  assert.match(declaration, /instrument_admin\?: string \| null;/);
+  assert.match(declaration, /instrument_id\?: string \| null;/);
+  assert.match(declaration, /logo_url\?: string \| null;/);
+  assert.match(declaration, /fixed_price_usd\?: string \| null;/);
+  assert.match(declaration, /ticker_pair\?: string \| null;/);
+  assert.match(declaration, /registry_verified_at\?: string \| null;/);
+  assert.match(declaration, /priceUsd\?: string \| null;/);
+  assert.match(declaration, /price_usd\?: string \| null;/);
 });
 
 test("wallet facade rejects with a stable SDK error before connection", async () => {

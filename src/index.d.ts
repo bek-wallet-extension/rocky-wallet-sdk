@@ -4,9 +4,9 @@ export declare const ROCKY_ASSET_SYMBOLS: readonly ["CC", "USDCx", "CBTC"];
 
 export type RockyAssetSymbol = "CC" | "USDCx" | "CBTC";
 export interface RockyAssetIdentity {
-  asset_id: string;
-  instrument_admin?: string;
-  instrument_id?: string;
+  asset_id: string | null;
+  instrument_admin?: string | null;
+  instrument_id?: string | null;
 }
 
 export interface RockyAssetDescriptor extends RockyAssetIdentity {
@@ -14,7 +14,7 @@ export interface RockyAssetDescriptor extends RockyAssetIdentity {
   symbol: string;
   name: string;
   decimals: number;
-  logo_url?: string;
+  logo_url?: string | null;
   enabled: boolean;
   configured?: boolean;
   can_receive?: boolean;
@@ -23,9 +23,9 @@ export interface RockyAssetDescriptor extends RockyAssetIdentity {
   auto_accept_default?: boolean;
   sort_order?: number;
   price_mode?: "fixed" | "ticker" | "none";
-  fixed_price_usd?: string;
-  ticker_pair?: string;
-  registry_verified_at?: string;
+  fixed_price_usd?: string | null;
+  ticker_pair?: string | null;
+  registry_verified_at?: string | null;
   [key: string]: unknown;
 }
 
@@ -141,11 +141,11 @@ export type GetCoinsResponse = {
 };
 
 export type RockyTokenBalance = {
-  asset_id?: string;
+  asset_id?: string | null;
   symbol: RockyAssetSymbol | string;
   amount?: string;
-  priceUsd?: string;
-  price_usd?: string;
+  priceUsd?: string | null;
+  price_usd?: string | null;
   [key: string]: unknown;
 };
 
