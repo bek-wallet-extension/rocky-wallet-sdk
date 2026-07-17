@@ -1,4 +1,4 @@
-export declare const MINIMAL_CAPABLE_VERSION = "1.0.0";
+export declare const MINIMAL_CAPABLE_VERSION = "1.0.2";
 export declare const ROCKY_WALLET_INITIALIZED_EVENT = "rockyWallet#initialized";
 export declare const ROCKY_ASSET_SYMBOLS: readonly ["CC", "USDCx", "CBTC"];
 
@@ -13,7 +13,10 @@ export interface RockyAssetDescriptor extends RockyAssetIdentity {
   asset_type: "canton_coin" | "token_standard";
   symbol: string;
   name: string;
-  decimals: number;
+  display_alias: string | null;
+  registry_name: string | null;
+  decimals: number | null;
+  logo_mode?: string;
   logo_url?: string | null;
   enabled: boolean;
   configured?: boolean;
@@ -142,10 +145,30 @@ export type GetCoinsResponse = {
 
 export type RockyTokenBalance = {
   asset_id?: string | null;
+  asset_type?: "canton_coin" | "token_standard";
   symbol: RockyAssetSymbol | string;
   amount?: string;
+  display_alias?: string | null;
+  registry_name?: string | null;
+  configured?: boolean;
+  enabled?: boolean;
+  can_receive?: boolean;
+  can_send?: boolean;
+  can_auto_accept?: boolean;
+  auto_accept_default?: boolean;
+  instrument_admin?: string | null;
+  instrument_id?: string | null;
+  decimals?: number | null;
+  logo_url?: string | null;
+  price_mode?: "fixed" | "ticker" | "none";
+  fixed_price_usd?: string | null;
+  ticker_pair?: string | null;
+  registry_verified_at?: string | null;
+  sort_order?: number;
   priceUsd?: string | null;
   price_usd?: string | null;
+  usd_price?: string | null;
+  usd_value?: string | null;
   [key: string]: unknown;
 };
 

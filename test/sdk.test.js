@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { afterEach, test } from "node:test";
 
 import {
+  MINIMAL_CAPABLE_VERSION,
   ROCKY_ASSET_SYMBOLS,
   RockyWalletError,
   createRockyWalletClient,
@@ -33,17 +34,24 @@ afterEach(() => {
   }
 });
 
+test("publishes the synchronized 1.0.2 SDK and extension contract", () => {
+  const pkg = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"));
+
+  assert.equal(pkg.version, "1.0.2");
+  assert.equal(MINIMAL_CAPABLE_VERSION, "1.0.2");
+});
+
 test("detects the Rocky Wallet extension provider", async () => {
   const provider = makeProvider();
   globalThis.window = makeWindow(provider);
 
   assert.deepEqual(await rockyWallet.checkExtensionAvailability(), {
     status: "installed",
-    currentVersion: "1.0.0",
-    minimalCapableVersion: "1.0.0",
+    currentVersion: "1.0.2",
+    minimalCapableVersion: "1.0.2",
     isExtensionCapableByVersion: true,
   });
-  assert.equal(await rockyWallet.getWalletVersion(), "1.0.0");
+  assert.equal(await rockyWallet.getWalletVersion(), "1.0.2");
 });
 
 test("does not expose direct signed-transfer submission API or types", () => {
@@ -90,7 +98,7 @@ test("returns notInstalled when no extension provider is injected", async () => 
 
   assert.deepEqual(await rockyWallet.checkExtensionAvailability({ timeoutMs: 1 }), {
     status: "notInstalled",
-    minimalCapableVersion: "1.0.0",
+    minimalCapableVersion: "1.0.2",
     isExtensionCapableByVersion: false,
   });
   await assert.rejects(() => rockyWallet.getPrimaryAccount({ timeoutMs: 1 }), RockyWalletError);
@@ -397,11 +405,24 @@ test("reads the configured asset catalog from a capable extension", async () => 
   const catalog = [{
     asset_id: "cusd-mainnet",
     asset_type: "token_standard",
-    symbol: "CUSD",
-    name: "Canton USD",
+    symbol: "instrument-id-cusd",
+    name: "CUSD",
+    display_alias: "CUSD",
+    registry_name: "Canton USD",
     decimals: 10,
+    logo_mode: "upload",
+    logo_url: "https://api-extension.rocky.exchange/v1/assets/cusd-mainnet/logo",
     enabled: true,
+    configured: true,
+    can_receive: true,
     can_send: true,
+    can_auto_accept: true,
+    auto_accept_default: false,
+    price_mode: "none",
+    fixed_price_usd: null,
+    ticker_pair: null,
+    registry_verified_at: "2026-07-17T00:00:00.000Z",
+    sort_order: 40,
   }];
   const provider = makeProvider({ calls });
   provider.getAssetCatalog = async () => {
@@ -506,12 +527,18 @@ test("declares generic asset catalog and transfer APIs", () => {
   assert.match(declaration, /transfer\(request: RockyAssetTransferRequest\)/);
   assert.match(declaration, /instrument_admin\?: string \| null;/);
   assert.match(declaration, /instrument_id\?: string \| null;/);
+  assert.match(declaration, /display_alias: string \| null;/);
+  assert.match(declaration, /registry_name: string \| null;/);
+  assert.match(declaration, /decimals: number \| null;/);
+  assert.match(declaration, /logo_mode\?: string;/);
   assert.match(declaration, /logo_url\?: string \| null;/);
   assert.match(declaration, /fixed_price_usd\?: string \| null;/);
   assert.match(declaration, /ticker_pair\?: string \| null;/);
   assert.match(declaration, /registry_verified_at\?: string \| null;/);
   assert.match(declaration, /priceUsd\?: string \| null;/);
   assert.match(declaration, /price_usd\?: string \| null;/);
+  assert.match(declaration, /usd_price\?: string \| null;/);
+  assert.match(declaration, /usd_value\?: string \| null;/);
 });
 
 test("wallet facade rejects with a stable SDK error before connection", async () => {
@@ -553,7 +580,7 @@ function makeWindow(provider) {
   return win;
 }
 
-function makeProvider({ calls = [], version = "1.0.0" } = {}) {
+function makeProvider({ calls = [], version = "1.0.2" } = {}) {
   return {
     isRockyWallet: true,
     version,
