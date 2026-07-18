@@ -1,8 +1,7 @@
 # Rocky Wallet DApp SDK
 
-Rocky Wallet DApp SDK lets browser dApps connect to the Rocky Wallet Chrome extension.
-It mirrors the common `@console-wallet/dapp-sdk` dApp-facing method names while using the
-Rocky extension provider injected at `window.rockyWallet`.
+Rocky Wallet DApp SDK lets browser dApps connect to the Rocky Wallet Chrome extension
+through the provider injected at `window.rockyWallet`.
 
 ## Install
 
