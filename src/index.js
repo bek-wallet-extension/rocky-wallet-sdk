@@ -1,4 +1,4 @@
-export const MINIMAL_CAPABLE_VERSION = "1.0.2";
+export const MINIMAL_CAPABLE_VERSION = "1.0.5";
 export const ROCKY_WALLET_INITIALIZED_EVENT = "rockyWallet#initialized";
 export const ROCKY_ASSET_SYMBOLS = Object.freeze(["CC", "USDCx", "CBTC"]);
 

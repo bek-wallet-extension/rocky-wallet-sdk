@@ -197,7 +197,7 @@ The SDK expects the Rocky Wallet extension content script to inject:
 ```ts
 window.rockyWallet = {
   isRockyWallet: true,
-  version: "1.0.2",
+  version: "1.0.5",
   connect,
   disconnect,
   getPrimaryAccount,
@@ -214,7 +214,7 @@ window.rockyWallet = {
 };
 ```
 
-SDK `1.0.2` treats Extension `1.0.2` as the minimum fully capable release.
+SDK `1.0.5` treats Extension `1.0.5` as the minimum fully capable release.
 
 Receive-preapproval enable/disable remains an Extension-owned permission flow. The dApp
 SDK does not expose the private `rocky_get_receive_preapproval` or

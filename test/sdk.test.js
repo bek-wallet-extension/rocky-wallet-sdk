@@ -34,11 +34,11 @@ afterEach(() => {
   }
 });
 
-test("publishes the synchronized 1.0.2 SDK and extension contract", () => {
+test("publishes the synchronized 1.0.5 SDK and extension contract", () => {
   const pkg = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"));
 
-  assert.equal(pkg.version, "1.0.2");
-  assert.equal(MINIMAL_CAPABLE_VERSION, "1.0.2");
+  assert.equal(pkg.version, "1.0.5");
+  assert.equal(MINIMAL_CAPABLE_VERSION, "1.0.5");
 });
 
 test("detects the Rocky Wallet extension provider", async () => {
@@ -47,11 +47,11 @@ test("detects the Rocky Wallet extension provider", async () => {
 
   assert.deepEqual(await rockyWallet.checkExtensionAvailability(), {
     status: "installed",
-    currentVersion: "1.0.2",
-    minimalCapableVersion: "1.0.2",
+    currentVersion: "1.0.5",
+    minimalCapableVersion: "1.0.5",
     isExtensionCapableByVersion: true,
   });
-  assert.equal(await rockyWallet.getWalletVersion(), "1.0.2");
+  assert.equal(await rockyWallet.getWalletVersion(), "1.0.5");
 });
 
 test("does not expose direct signed-transfer submission API or types", () => {
@@ -98,7 +98,7 @@ test("returns notInstalled when no extension provider is injected", async () => 
 
   assert.deepEqual(await rockyWallet.checkExtensionAvailability({ timeoutMs: 1 }), {
     status: "notInstalled",
-    minimalCapableVersion: "1.0.2",
+    minimalCapableVersion: "1.0.5",
     isExtensionCapableByVersion: false,
   });
   await assert.rejects(() => rockyWallet.getPrimaryAccount({ timeoutMs: 1 }), RockyWalletError);
@@ -580,7 +580,7 @@ function makeWindow(provider) {
   return win;
 }
 
-function makeProvider({ calls = [], version = "1.0.2" } = {}) {
+function makeProvider({ calls = [], version = "1.0.5" } = {}) {
   return {
     isRockyWallet: true,
     version,

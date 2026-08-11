@@ -1,6 +1,6 @@
 {
   "name": "@rocky-wallet/dapp-sdk",
-  "version": "1.0.2",
+  "version": "1.0.5",
   "description": "Rocky Wallet DApp SDK for connecting browser dApps to the Rocky Wallet extension.",
   "type": "module",
   "main": "./dist/index.js",
